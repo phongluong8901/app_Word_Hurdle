@@ -1,0 +1,83 @@
+wordle.dart
+hurdle_provider.dart
+main.dart
+wordle_view.dart và keyboard_view.dart
+word_hurdle_page.dart
+
+#------- workfolow
+[Mở App]
+   │
+   ▼
+[main.dart] ──► Khởi tạo Provider toàn cục
+   │
+   ▼
+[word_hurdle_page.dart] ──► Chạy didChangeDependencies()
+   │
+   ▼
+[hurdle_provider.dart] ──► Hàm init(): Lọc từ điển 5 chữ ──► Tạo bàn cờ rỗng ──► Bốc từ khóa bí mật
+   │
+   ▼
+[Vòng lặp chơi game]
+   │
+   ├──► Người dùng bấm phím ảo (keyboard_view) ──► Gọi inputLetter() ──► Đẩy chữ lên bàn cờ ──► notifyListeners() vẽ lại UI
+   │                                                                                                     ▲
+   ├──► Người dùng bấm nút DELETE             ──► Gọi deleteLetter() ──► Xóa chữ trên bàn cờ ──► notifyListeners() vẽ lại UI
+   │
+   ▼
+[Người dùng bấm nút SUBMIT]
+   │
+   ├──► Check: TỪ KHÔNG CÓ NGHĨA? ──► Hiện thông báo SnackBar (showMsg) ──► Dừng lại cho nhập lại.
+   │
+   └──► Check: TỪ HỢP LỆ? ──► Gọi checkAnswer()
+          │
+          ├───► ĐÚNG TỪ KHÓA? ──► Bật wins = true ──► Hiện Dialog THẮNG (showResult)
+          │
+          └───► SAI TỪ KHÓA?
+                 │
+                 ├──► Gọi _markLetterOnBoard() ──► Quét đổi màu ô chữ (WordleView) & Nhuộm đỏ phím ảo (VirtualKey)
+                 │
+                 ├──► CÒN LƯỢT? (< 6) ──► Gọi _goToNextRow() ──► Chuyển xuống hàng dưới gõ tiếp.
+                 │
+                 └──► HẾT LƯỢT? (= 6) ──► Hiện Dialog THUA (showResult)
+                                            │
+                                            ▼
+                                   [Bấm PLAY AGAIN] ──► Gọi reset() ──► Quay lại từ đầu với từ khóa mới.
+
+----
+
+======================================================================
+BẢN GIẢI THÍCH CHI TIẾT WORKFLOW TOÀN BỘ GAME - WORD HURDLE
+======================================================================
+
+BƯỚC 1: KHỞI ĐỘNG VÀ ĐỦ DỮ LIỆU (Ứng dụng mở lên)
+- Tại main.dart, hệ thống đúc ra bộ não 'HurdleProvider' bọc ngoài toàn bộ app.
+- Khi WordHurdlePage được nạp, vòng đời didChangeDependencies() kích hoạt hàm provider.init().
+- Bộ não lập tức làm 3 việc ẩn sau hậu trường: Quét bộ từ điển lấy ra các từ có 5 chữ cái gán vào mảng 'totalWords'; Sinh ra mảng 30 ô vuông trống gán vào 'hurdleBoard'; Bốc ngẫu nhiên 1 từ viết hoa làm đáp án 'targetWord' (và print dưới terminal). Lúc này màn hình hiển thị bàn cờ trống và bàn phím đen.
+
+BƯỚC 2: TƯƠNG TÁC GÕ CHỮ (Vòng lặp nhập liệu)
+- Khi người chơi bấm một phím chữ cái (Ví dụ: Chữ 'A') trên KeyboardView, phím ảo kích hoạt cổng truyền tín hiệu onPressed(value).
+- Màn hình chính hứng ký tự đó và đẩy vào hàm provider.inputLetter('A').
+- Bộ não kiểm tra nếu hàng hiện tại chưa đủ 5 chữ cái (count < 5), nó sẽ nạp chữ 'A' vào mảng tạm rowInputs, đồng thời tìm ô vuông thứ 'index' trên bàn cờ để đổi thuộc tính 'letter' từ trống thành 'A'. Sau đó gọi notifyListeners() để ép màn hình hiển thị chữ 'A' lên ô vuông ngay lập tức.
+- Nếu bấm gõ nhầm, người chơi bấm nút DELETE -> kích hoạt provider.deleteLetter() để xóa ký tự cuối trong mảng tạm và làm rỗng ô chữ liền trước trên bàn cờ, cập nhật lại giao diện.
+
+BƯỚC 3: XỬ LÝ KIỂM TRA KHI BẤM NÚT SUBMIT (Nộp kết quả)
+- Khi người chơi bấm nút SUBMIT, màn hình chính gọi hàm trọng tài cục bộ '_handleInput(provider)' để kiểm tra theo thứ tự:
+  1. Bộ lọc 1 (isAValidWord): Ép mảng chữ cái người dùng vừa gõ thành 1 từ hoàn chỉnh và tra cứu trong từ điển 'totalWords'. Nếu từ này không tồn tại (gõ lụi chữ vô nghĩa), hàm showMsg() sẽ bắn một thanh SnackBar lên báo lỗi và ngắt lệnh luôn, không cho kiểm tra đáp án.
+  2. Bộ lọc 2 (shouldCheckForAnswer): Nếu từ hợp lệ và đã gõ đủ 5 chữ cái, lệnh kiểm tra chính thức 'provider.checkAnswer()' được kích hoạt.
+
+BƯỚC 4: RẼ NHÁNH KẾT QUẢ (Thắng / Thua / Đi tiếp)
+- Kịch bản 1: THẮNG CUỘC
+  + Nếu từ người dùng gõ trùng khớp hoàn toàn với đáp án 'targetWord' -> Biến 'wins' chuyển thành 'true'.
+  + Màn hình chính bắt được 'provider.wins == true' liền gọi hàm showResult(), mở một Dialog chúc mừng "You Win!!!" và hiển thị đáp án.
+
+- Kịch bản 2: SAI VÀ ĐI TIẾP (Chuyển hàng)
+  + Nếu gõ sai từ khóa, bộ não gọi hàm nhuộm màu '_markLetterOnBoard()'. Vòng lặp sẽ quét qua hàng vừa gõ: Ô nào có chữ nằm trong đáp án thì bật 'existsInTarget = true' (UI tô màu xám sáng), ô nào không có trong đáp án thì bật 'doesNotExistInTarget = true' (UI tô màu xanh đen, đồng thời nạp chữ đó vào mảng lỗi 'excludedLetters' để nhuộm đỏ phím bấm ảo).
+  + Tiếp theo, hệ thống kiểm tra nếu số lượt đoán vẫn nhỏ hơn 6 (attempts < 6), hàm '_goToNextRow()' được gọi để xóa sạch mảng gõ tạm rowInputs, đưa biến đếm ký tự hàng mới 'count' về 0 và tăng lượt đoán 'attempts' thêm 1. Người chơi tiếp tục gõ ở hàng tiếp theo.
+
+- Kịch bản 3: THUA CUỘC
+  + Nếu sau khi quét đổi màu mà số lượt đoán đã chạm mốc tối đa (attempts == 6, hay provider.noAttemptsLeft == true), người chơi không còn hàng nào để gõ nữa.
+  + Màn hình chính lập tức gọi hàm showResult(), hiển thị Dialog báo thua "You lost!!" kèm theo đáp án bí mật của ván đó.
+
+BƯỚC 5: KHỞI ĐỘNG LẠI (Vòng lặp mới)
+- Ở cả hai Dialog Thắng và Thua, nếu người chơi bấm vào nút 'PLAY AGAIN', hàm 'provider.reset()' sẽ được thực thi: Đưa tất cả các chỉ số count, index, attempts về 0; Xóa sạch mảng bàn cờ, mảng chữ gõ tạm, mảng phím lỗi; Tự động bốc một từ khóa bí mật mới hoàn toàn và thông báo lệnh notifyListeners() làm sạch toàn bộ màn hình để người chơi bắt đầu một ván đấu mới toanh.
+======================================================================
